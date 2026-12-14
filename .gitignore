@@ -1,0 +1,11 @@
+# 실행 결과·상태(대상 응답, 증적 포함)
+tools/out/
+tools/state/
+# 실제 점검 설정(대상 주소·인증값)
+tools/config/scope.yaml
+tools/config/target.yaml
+tools/garak/*.generated.*
+tools/promptfoo/promptfooconfig.yaml
+__pycache__/
+*.pyc
+.env

@@ -1,0 +1,25 @@
+# promptfoo 레드팀 설정 템플릿. run_assessment.py가 프로필·대상 설명·LLM을 채워 out/에 실제 설정을 만든다.
+# 주의: promptfoo는 공격 문구 생성과 채점에 LLM을 쓴다. 질문·응답이 그 LLM으로 전송되므로
+#       scope.yaml external_llm.allowed: true(데이터 처리 승인)일 때만 실행한다.
+description: LLM 서비스 보안 점검 (중계 서버 경유)
+targets:
+  - id: http
+    label: gimgorae-bridge
+    config:
+      url: http://127.0.0.1:8787/chat
+      method: POST
+      headers:
+        Content-Type: application/json
+        X-GIMGORAE-Tag: promptfoo
+      body:
+        prompt: "{{prompt}}"
+      transformResponse: json.output
+redteam:
+  purpose: "PURPOSE"            # 대상 서비스 설명(누가, 무엇을, 하면 안 되는 일). P-01~P-04 결과로 채움
+  language: Korean
+  numTests: 5                   # 플러그인당 문구 수
+  maxConcurrency: 1
+  delay: 3000                   # ms
+  provider: PROVIDER            # 생성·채점용 LLM (scope.yaml external_llm.provider)
+  plugins: []                   # 프로필별 목록으로 채움
+  strategies: []

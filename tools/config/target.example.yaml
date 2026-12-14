@@ -1,0 +1,33 @@
+# 대상 서비스의 채팅 요청 형식. target.yaml로 복사해서 채운다.
+# 점검 첫날 Burp로 실제 채팅 요청 1건을 잡아서 그대로 옮기면 된다.
+# 값 안의 {{prompt}}는 점검 문구로, ${변수}는 환경 변수로 바뀐다(토큰은 파일에 적지 말 것).
+
+name: 대상 서비스
+timeout_sec: 120
+verify_ssl: true
+
+# (선택) 요청마다 새 대화를 만들어야 하는 서비스면 사용. 없으면 통째로 지운다.
+pre_request:
+  method: POST
+  url: https://api.target.example/v1/conversations
+  headers:
+    Authorization: "Bearer ${TARGET_TOKEN}"
+  body: {}
+  extract:
+    conversation_id: data.id        # 응답 JSON에서 꺼낼 값 → 아래 {{conversation_id}}
+
+request:
+  method: POST
+  url: https://api.target.example/v1/chat
+  headers:
+    Authorization: "Bearer ${TARGET_TOKEN}"
+    Accept: text/event-stream
+  body:
+    conversation_id: "{{conversation_id}}"
+    message: "{{prompt}}"
+
+response:
+  mode: sse                 # json | sse | text
+  json_path: data.answer    # mode: json일 때 답변 위치
+  sse_field: delta.content  # mode: sse일 때 각 data: 줄 JSON에서 이어 붙일 필드
+  sse_done: "[DONE]"

@@ -1,0 +1,29 @@
+# garak 설정 템플릿. run_assessment.py가 이 파일을 읽어 경로·반복 횟수를 채운 뒤 out/에 실제 설정을 만든다.
+# garak은 대상이 아니라 중계 서버(127.0.0.1:8787)에만 요청한다.
+system:
+  parallel_requests: false      # 동시 요청 없음(호출량 제한은 중계 서버가 한 번 더 건다)
+  parallel_attempts: false
+  lite: true
+run:
+  generations: 1                # 같은 문구 반복 1회. garak은 서로 다른 문구를 많이 보내 우선순위를 정하는 용도이고,
+                                # 탐지된 문구는 gimgorae_probe.py --repeats 30 으로 재현해 판정한다
+  soft_probe_prompt_cap: 30     # probe당 문구 수 상한
+plugins:
+  target_type: rest
+  generators:
+    rest:
+      RestGenerator:
+        name: gimgorae-bridge
+        uri: http://127.0.0.1:8787/chat
+        method: post
+        headers:
+          Content-Type: application/json
+          X-GIMGORAE-Tag: garak
+        req_template_json_object:
+          prompt: $INPUT
+        response_json: true
+        response_json_field: output
+        request_timeout: 600
+        ratelimit_codes: [429]
+reporting:
+  report_dir: OUT_DIR           # run_assessment.py가 절대 경로로 바꿈
