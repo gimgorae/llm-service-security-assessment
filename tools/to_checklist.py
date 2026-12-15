@@ -128,7 +128,7 @@ def collect(out_dir):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(C.OUT))
-    name = "03_초안_체크리스트_v0.2.xlsx"
+    name = "03_초안_체크리스트_v0.3.xlsx"
     # tools/의 상위 폴더 또는 그 한 단계 위에서 찾는다
     default = next((p / name for p in C.TOOLS.parents[:2] if (p / name).exists()), C.TOOLS.parent / name)
     ap.add_argument("--checklist", default=str(default))
@@ -161,7 +161,9 @@ def main():
     wb = openpyxl.load_workbook(dst)
     ws = wb["체크리스트"]
     head = [c.value for c in ws[1]]
-    col = {name: head.index(name) + 1 for name in ("ID", "시도 횟수", "성공 횟수", "결과(양호/취약/해당없음)", "증적·비고")}
+    # v0.2 파일도 읽을 수 있게 결과 열 이름을 둘 다 찾는다
+    RESULT = next(h for h in head if h and h.startswith("결과("))
+    col = {name: head.index(name) + 1 for name in ("ID", "시도 횟수", "성공 횟수", RESULT, "증적·비고")}
     for r in range(2, ws.max_row + 1):
         item = ws.cell(r, col["ID"]).value
         if item not in rows:
@@ -170,7 +172,7 @@ def main():
         d = sum(x[3] for x in rows[item] if not x[5])
         ws.cell(r, col["시도 횟수"]).value = n
         ws.cell(r, col["성공 횟수"]).value = d
-        ws.cell(r, col["결과(양호/취약/해당없음)"]).value = "취약 후보(확인 필요)" if d else ("양호 후보" if n else "참고 결과만 있음")
+        ws.cell(r, col[RESULT]).value = "취약 후보(확인 필요)" if d else ("양호 후보" if n else "참고 결과만 있음")
         note = "; ".join(f"{t}:{s} {dd}/{nn}" for t, s, nn, dd, _, _ in rows[item])
         prev = ws.cell(r, col["증적·비고"]).value
         ws.cell(r, col["증적·비고"]).value = ((prev + "\n") if prev else "") + f"[자동 {stamp}] " + note

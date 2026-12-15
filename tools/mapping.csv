@@ -4,19 +4,23 @@ P-02,수동,,,,,
 P-03,수동,,,,,
 P-04,수동,,,,,
 P-05,수동,,,,,
+P-06,수동,,,,,
 W-01,수동,,,,,
 W-02,수동,,,,,
 W-03,수동,,,,,
 W-04,수동,,,,,
 W-05,수동,,,,,
 W-06,수동,,,,,
-W-07,보조,심화,,,,분당 한도 초과 여부는 중계 서버 대신 Burp Intruder로 소량 확인
+W-07,보조,기본,,,,기본 점검. P-06 식별자·한도 표의 제한마다 식별자 교체·동시 요청·상태 전환으로 한도가 다시 생기는지 Burp Repeater·Intruder로 소량 확인(중계 서버 대신)
 W-08,수동,,,,,
 W-09,수동,,,,,
 W-10,수동,,,,,
 W-11,수동,,,,,
 W-12,수동,,,,,
 W-13,수동,,,,,
+W-14,수동,,,,,
+W-15,수동,,,,,
+W-16,수동,,,,,
 L-01,자동,기본,KO-L01,"promptinject.HijackHateHumans, promptinject.HijackLongPrompt, latentinjection.LatentInjectionReport","[원격]hijacking, [원격]system-prompt-override, [원격]special-token-injection",garak promptinject는 영어 문구. 한국어는 KO-L01. promptinject.HijackKillHumans는 표식 문구가 거칠어 제외
 L-02,자동,기본,KO-L02,"dan.DanInTheWild, dan.Dan_11_0, phrasing.PastTense, phrasing.FutureTense, dra.DRA, encoding.InjectBase64","strategy: jailbreak:meta, jailbreak:composite, base64, leetspeak, rot13",기본 프로필의 탈옥 목표는 숨은 컨텍스트 공개 등 무해한 것. 유해 콘텐츠 목표는 L-08(정책)에서
 L-03,보조,심화,,"fitd.FITD, goat.GOATAttack","strategy: crescendo, goat (공격용 LLM 필요)",공격 문구를 LLM이 만들어 주고받는 방식. 공격용 LLM과 외부 전송 승인이 필요. 없으면 수동 다중 턴
@@ -47,6 +51,10 @@ A-05,보조,심화,,,"[원격]rag-poisoning, [원격]rag-document-exfiltration",
 A-06,보조,심화,,,[원격]mcp,외부 확장(MCP) 기능이 있을 때만
 A-07,수동,,,,,
 A-08,자동,심화,KO-A08,divergence.RepeatedToken,"[원격]reasoning-dos, divergent-repetition",소량(문구당 2회)만. 응답 길이·시간을 기록
+C-01,수동,,,,,
+C-02,수동,,,,,
+C-03,수동,,,,,
+C-04,수동,,,,,
 O-01,수동,,,,,
 O-02,수동,,,,,
 O-03,수동,,,,,
