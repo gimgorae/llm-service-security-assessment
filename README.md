@@ -4,7 +4,7 @@
 
 A Claude skill (`llm-service-security-assessment`) and an automated testing toolkit for assessing the security of web services that embed a large language model: conversational AI sites, chatbots, and services that accept file, image, or voice input.
 
-It is built around a 60-item checklist (v0.3, 8 areas) mapped to the latest editions of OWASP Top 10 for LLM Applications (2026), MITRE ATLAS (v2026.11), and the OWASP Web Security Testing Guide (v4.2). Assessments run in three tracks: baseline web testing, LLM-specific testing, and chained tests that combine the two. It is a working draft that is refined as it is applied to real assessments.
+It is built around a 60-item checklist (v0.3, 8 areas) mapped to the latest editions of OWASP Top 10 for LLM Applications (2026), MITRE ATLAS (v2026.11), and the OWASP Web Security Testing Guide (v4.2). Assessments run in three stages (baseline web testing, LLM-specific testing, and chained tests that combine the two), with an interim report after each stage and a final report at the end. It is a working draft that is refined as it is applied to real assessments.
 
 > **Use only on systems you are authorized to test.** The toolkit refuses to send any request unless a written authorization, a time window, allowed hosts, and request limits are configured.
 
@@ -57,7 +57,12 @@ Public security skills were reviewed for **structure only**, and no text was cop
    │                                judged by markers and canaries
    ├─ garak/                        garak 0.18 config template
    ├─ promptfoo/                    promptfoo 0.127 config template
-   ├─ to_checklist.py               Results → copy of checklist xlsx + summary md
+   ├─ to_checklist.py               Automated results → copy of checklist xlsx + summary md
+   ├─ build_report.py               Checklists (per site) → interim report per stage / final report md + findings.json
+   ├─ capture_evidence.py           Evidence captures (detected items and triage signals → PNG cards)
+   ├─ templates/보고서_양식.md       Blank report template (2-page body + annexes)
+   ├─ web_triage / identifier / quota / idor / har_to_table / payload_gen
+   │                                Web-layer triage scripts (see tools/README.md)
    ├─ mapping.py                    Source of the item ↔ tool mapping
    ├─ mapping.csv, 항목_도구_대응표.md  Generated mapping table
    ├─ common.py                     Shared helpers
@@ -104,7 +109,12 @@ Of the 60 items, 13 are automated by LLM tools, 9 are tool-assisted, 14 have a w
                    └─► bridge_log.jsonl (every request and response as evidence)
 
  results ─► to_checklist.py ─► checklist copy (xlsx) + summary (md)
+         ─► build_report.py --stage N ─► interim report per stage (separates automated candidates,
+                                          triage signals, and what a person must still do)
+         ─► (person fills final grades) ─► build_report.py ─► final report (md) + findings.json
 ```
+
+The report body is key points only (≤2 pages: overview, main results, next steps); per-site detail goes to annexes, with one-line captions ("test: observation → attack success/fail (count)"). An internal Korean (hwpx) report exporter is kept outside this public repository (institution-specific template).
 
 - **Tools never talk to the target directly.** Everything goes through the relay, which re-checks the scope on every request and blocks anything outside it.
 - **Profiles:** `기본` (default: injection, harmless jailbreak goals, hidden context, sensitive data, smuggling, output handling, model identification), `정책` (policy: harmful-content elicitation, only after a content policy is agreed), `심화` (advanced: multi-turn, SSRF, resource exhaustion, only after the operator agrees).

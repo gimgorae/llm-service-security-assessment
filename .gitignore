@@ -9,3 +9,8 @@ tools/promptfoo/promptfooconfig.yaml
 __pycache__/
 *.pyc
 .env
+# 기관 내부 한글(hwpx) 보고 출력(공개 제외)
+tools_local/
+tools/out/report/
+# 캡처
+캡처/

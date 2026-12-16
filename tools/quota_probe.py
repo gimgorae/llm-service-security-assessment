@@ -122,6 +122,7 @@ def main():
     else:
         lines += ["- 자동 신호 없음. 한도에 도달하지 못했으면 max_probe_requests와 limit_contains 설정을 확인한다."]
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    W.write_signals("quota_probe", live, [{"item": "W-07", "text": s} for s in flagged])
     print("\n결과:", out, "\n로그:", client.log_path)
     if not live:
         print("계획만 만들었습니다. 실제로 보내려면 --run.")

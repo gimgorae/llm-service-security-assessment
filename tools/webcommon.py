@@ -284,3 +284,16 @@ def apply_identifier(reqcfg, location, key, new_value):
             else:
                 b[key.split(".")[-1]] = new_value
     return r
+
+
+def write_signals(tool, live, signals):
+    """사전 탐지 신호를 기계가 읽는 파일로 남긴다(to_checklist.py·build_report.py가 읽음).
+
+    signals: [{"item": "W-14", "text": "..."}]. 신호는 판정이 아니라 '사람이 직접 수행할 것'의 근거다.
+    """
+    import json, time
+    C.OUT.mkdir(parents=True, exist_ok=True)
+    path = C.OUT / f"web_signals_{tool}_{time.strftime('%Y%m%d_%H%M%S')}.json"
+    path.write_text(json.dumps({"tool": tool, "live": bool(live), "time": C.now().isoformat(),
+                                "signals": signals}, ensure_ascii=False, indent=2), encoding="utf-8")
+    return path

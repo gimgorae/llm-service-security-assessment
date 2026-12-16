@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """웹 기본 점검 사전 탐지(수동 항목 triage): 보안 헤더·쿠키 속성·허용 메서드·오류 노출을 가볍게 본다.
 
-갈래 1(웹 기본 점검)의 수동 항목 중 한두 번의 요청으로 '가능성'을 볼 수 있는 것을 자동 수집한다.
+1단계(웹 기본 점검)의 수동 항목 중 한두 번의 요청으로 '가능성'을 볼 수 있는 것을 자동 수집한다.
 판정은 하지 않는다. 신호가 보이면 '직접 확인'으로 표시하고 다음 절차를 안내한다.
 
 대상 항목: W-08(클라이언트 노출 단서), W-11(오류·디버그 노출), W-12(보안 헤더·CSP),
@@ -97,6 +97,12 @@ def main():
     if not findings and live:
         lines.append("| - | - | 자동 신호 없음. 그래도 수동 항목은 체크리스트 절차로 직접 확인한다. |")
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def item_of(kind):
+        if kind.startswith("쿠키"):
+            return "W-01"
+        return {"클라이언트 노출": "W-08", "오류 노출": "W-11", "허용 메서드": "웹기본(WM)"}.get(kind, "W-12")
+    W.write_signals("web_triage", live, [{"item": item_of(k), "text": f"{k}: {msg} ({url})"} for url, k, msg in findings])
     print(f"\n신호 {len(findings)}건 → {out}\n로그: {client.log_path}")
     if not live:
         print("계획만. 실제로 보내려면 --run.")

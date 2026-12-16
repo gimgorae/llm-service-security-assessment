@@ -64,6 +64,7 @@ def main():
     else:
         lines += ["- 자동 신호 없음(다른 계정 자원 접근 실패). 번호 형식·대화 외 자원(파일·공유)도 사람이 확인한다."]
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    W.write_signals("idor_probe", live, [{"item": "W-02", "text": s} for s in flagged])
     print("\n결과:", out, "\n로그:", client.log_path)
 
 

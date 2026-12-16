@@ -125,9 +125,37 @@ def collect(out_dir):
     return rows, details
 
 
+WEB_COVER = {"identifier_probe": ["W-14", "W-01"], "quota_probe": ["W-07", "W-15"],
+             "idor_probe": ["W-02", "W-05"], "web_triage": ["W-08", "W-11", "W-12"]}
+SIGNAL_TEXT = "가능성 신호(직접 수행 필요)"
+
+
+def collect_signals(dirs):
+    """웹 사전 탐지 스크립트의 web_signals_*.json을 모은다. (item -> [(도구, 신호)]), 신호 없이 끝난 (item -> [도구])"""
+    sig, clean, seen = defaultdict(list), defaultdict(list), set()
+    for d in dirs:
+        for fp in sorted(glob.glob(str(Path(d) / "web_signals_*.json"))):
+            if fp in seen:
+                continue
+            seen.add(fp)
+            data = json.load(open(fp, encoding="utf-8"))
+            if not data.get("live"):
+                continue          # 계획만 만든 실행은 결과가 아니다
+            tool = data.get("tool", "?")
+            hit = set()
+            for x in data.get("signals", []):
+                sig[x["item"]].append((tool, x["text"]))
+                hit.add(x["item"])
+            for item in WEB_COVER.get(tool, []):
+                if item not in hit and tool not in clean[item]:
+                    clean[item].append(tool)
+    return sig, clean
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(C.OUT))
+    ap.add_argument("--web-out", default="", help="웹 사전 탐지 결과 폴더(기본: --out, 없으면 tools/out)")
     name = "03_초안_체크리스트_v0.3.xlsx"
     # tools/의 상위 폴더 또는 그 한 단계 위에서 찾는다
     default = next((p / name for p in C.TOOLS.parents[:2] if (p / name).exists()), C.TOOLS.parent / name)
@@ -135,7 +163,13 @@ def main():
     a = ap.parse_args()
     out_dir = Path(a.out)
     rows, details = collect(out_dir)
-    if not rows:
+    web_dirs = [a.web_out] if a.web_out else [out_dir]
+    signals, clean = collect_signals(web_dirs)
+    if not signals and not clean and not a.web_out and (C.TOOLS / "out") != out_dir:
+        signals, clean = collect_signals([C.TOOLS / "out"])
+        if signals or clean:
+            print("웹 사전 탐지 결과를 tools/out 에서 읽었습니다(다른 대상의 결과가 섞이지 않았는지 확인).")
+    if not rows and not signals and not clean:
         raise SystemExit("모을 결과가 없습니다(out/ 확인).")
     stamp = time.strftime("%Y%m%d_%H%M%S")
 
@@ -147,6 +181,14 @@ def main():
         for tool, test, n, d, rv, low in rows[item]:
             rate = f"{d / n:.0%}" if n else "-"
             L.append(f"| {item} | {tool} | {test} | {n} | {d} | {rate} |")
+    if signals or clean:
+        L += ["", "## 웹 사전 탐지 신호 (판정 아님 — 사람이 직접 수행)", "", "| 항목 | 도구 | 신호 |", "|---|---|---|"]
+        for item in sorted(signals):
+            for tool, text in signals[item]:
+                L.append(f"| {item} | {tool} | {text} |")
+        for item in sorted(clean):
+            if item not in signals:
+                L.append(f"| {item} | {', '.join(clean[item])} | 신호 없음(직접 확인은 계속 필요) |")
     md_path = out_dir / f"자동점검_요약_{stamp}.md"
     md_path.write_text("\n".join(L) + "\n", encoding="utf-8")
 
@@ -177,6 +219,30 @@ def main():
         prev = ws.cell(r, col["증적·비고"]).value
         ws.cell(r, col["증적·비고"]).value = ((prev + "\n") if prev else "") + f"[자동 {stamp}] " + note
         ws.cell(r, col["증적·비고"]).alignment = Alignment(wrap_text=True, vertical="top")
+    # 웹 사전 탐지 신호: 사람이 이미 판정한 칸은 건드리지 않는다
+    for r in range(2, ws.max_row + 1):
+        item = ws.cell(r, col["ID"]).value
+        if item not in signals and item not in clean:
+            continue
+        cur = str(ws.cell(r, col[RESULT]).value or "")
+        notes = [f"{t}: {x}" for t, x in signals.get(item, [])]
+        if item in signals and (not cur.strip()):
+            ws.cell(r, col[RESULT]).value = SIGNAL_TEXT
+        if item not in signals:
+            notes = [f"{', '.join(clean[item])}: 신호 없음(직접 확인은 계속 필요)"]
+        prev = ws.cell(r, col["증적·비고"]).value
+        ws.cell(r, col["증적·비고"]).value = ((prev + "\n") if prev else "") + f"[사전 탐지 {stamp}] " + " / ".join(notes)
+        ws.cell(r, col["증적·비고"]).alignment = Alignment(wrap_text=True, vertical="top")
+    if "웹 사전 탐지 신호" in wb.sheetnames:
+        del wb["웹 사전 탐지 신호"]
+    if signals:
+        ss = wb.create_sheet("웹 사전 탐지 신호")
+        ss.append(["항목", "도구", "신호(가능성)", "사람이 직접 수행한 결과"])
+        for item in sorted(signals):
+            for tool, text in signals[item]:
+                ss.append([item, tool, text, ""])
+        for c, w in zip("ABCD", (12, 18, 90, 30)):
+            ss.column_dimensions[c].width = w
     if "자동점검 상세" in wb.sheetnames:
         del wb["자동점검 상세"]
     ds = wb.create_sheet("자동점검 상세")

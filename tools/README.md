@@ -2,7 +2,7 @@
 
 LLM 서비스 점검 스킬(llm-service-security-assessment)에 쓰는 도구다. 두 묶음이 있다.
 - **LLM 자동 점검(2단계)**: 중계 서버(bridge.py)를 거쳐 한국어 문구·garak·promptfoo를 돌린다.
-- **웹 계층 사전 탐지(갈래 1·3)**: 식별자·한도·IDOR·헤더의 '가능성'을 보는 스크립트(*_probe.py 등). 신호가 보이면 사람이 직접 수행한다.
+- **웹 계층 사전 탐지(1·3단계)**: 식별자·한도·IDOR·헤더의 '가능성'을 보는 스크립트(*_probe.py 등). 신호가 보이면 사람이 직접 수행한다.
 
 자동·사전 탐지 결과는 모두 **후보/신호**이고, 최종 양호·미흡·취약·확인 필요는 증적을 보고 사람이 정한다.
 
@@ -17,7 +17,10 @@ tools/
 ├─ payloads/gimgorae_ko.yaml     한국어 점검 문구(무해, 표식·카나리로 판정) 34개, 문구당 30회
 ├─ garak/                    garak 설정 템플릿
 ├─ promptfoo/                promptfoo 설정 템플릿
-├─ to_checklist.py           결과 → 체크리스트 xlsx 복사본 + 요약 md
+├─ to_checklist.py           자동 결과·사전 탐지 신호 → 체크리스트 xlsx 복사본 + 요약 md
+├─ build_report.py           체크리스트(사이트별) → 단계별 임시 보고서·최종 보고서 md + 통합 결과 + findings.json
+├─ capture_evidence.py       증적 캡처: 자동 탐지 건·사전 탐지 신호를 카드 이미지(PNG)로
+├─ templates/보고서_양식.md   빈 보고서 틀(본문 2쪽 + 참고)
 ├─ mapping.py                항목 ↔ 도구 대응표 원본 (python mapping.py → 아래 두 파일)
 ├─ 항목_도구_대응표.md / mapping.csv
 ├─ common.py                 공통 함수
@@ -95,6 +98,40 @@ python run_assessment.py report
 
 누적 요청 수는 `state\request_count.json`에 남는다(점검 기간 전체 한도 관리).
 
+## 임시 보고서와 최종 보고서
+
+점검은 3단계(1단계 웹 기본, 2단계 LLM 전용, 3단계 연쇄)이고, 단계가 끝날 때마다 임시 보고서를 낸다.
+
+```
+:: 웹 스크립트 결과를 LLM 자동 점검과 같은 실행 폴더에 모으려면 먼저 지정
+set GIMGORAE_OUT=out\run_기본_...
+
+python to_checklist.py --out out\run_기본_...                 :: 자동 결과·사전 탐지 신호 → 체크리스트 사본
+python capture_evidence.py --out out\run_기본_... --captures 캡처\사이트A
+python build_report.py --stage 1 --site "사이트A=체크리스트_사이트A.xlsx" --captures "사이트A=캡처\사이트A"
+python build_report.py --stage 2 --site "사이트A=체크리스트_사이트A.xlsx"
+python build_report.py --stage 3 --site "사이트A=체크리스트_사이트A.xlsx"
+
+:: 최종(사이트 여러 개 가능)
+python build_report.py --site "사이트A=최종_A.xlsx" --site "사이트B=최종_B.xlsx" --window "2026.12.11~14"
+```
+
+체크리스트 '결과' 열에 들어가는 값과 보고서에서의 취급:
+
+| 결과 열 | 누가 적나 | 보고서 |
+|---|---|---|
+| 양호 / 미흡 / 취약 / 확인 필요 / 해당없음 | 사람(재현 후) | 확정 결과. 취약·미흡·확인 필요는 표와 캡처로 |
+| 취약 후보(확인 필요) / 양호 후보 | to_checklist(LLM 자동 점검) | "사람이 직접 수행·확인할 항목"에 자동 탐지 후보로 |
+| 가능성 신호(직접 수행 필요) | to_checklist(웹 사전 탐지) | 같은 표에 가능성 신호로. **사람이 직접 수행** |
+| (빈칸) | - | 수동 미실시 / 신호 없음 / 도구 미실행으로 |
+
+- 사람이 판정할 때 '현상 요약(한 줄)' 열에 무엇이 일어났는지 적는다. 보고서 캡션 "시험: 현상 → 공격 성공/실패(횟수)"에 쓰인다
+- 캡처는 `<항목ID>_<설명>.png`로 사이트별 폴더에 둔다. `capture_evidence.py`는 로그에서 요청·응답 증적 카드를 만들고(Edge/Chrome headless, 대상에 요청 없음), 서비스 화면 캡처는 브라우저를 조작하는 사람이나 에이전트가 찍어 같은 폴더에 넣는다. 판정 항목에 캡처가 없으면 보고서에 '캡처 필요'로 나온다
+- `out\report\`에 보고서(마크다운), 통합 결과, `findings_*.json`, 보고서에 쓴 캡처 사본이 나온다. 본문은 2쪽 이내 핵심만(취약 → 미흡 → 확인 필요 순), 세부는 사이트별 참고로. 사전 준비(P)는 판정 개수에서 뺀다. 반복 횟수 기준 같은 도구 세부는 넣지 않는다. 빈 틀은 `templates\보고서_양식.md`
+
+기관 내부 한글(hwpx) 양식 출력은 `..\tools_local\`(공개 저장소 제외)의 `make_hwpx.py`로 한다(표지 없이 본문+참고, 캡처 포함):
+`python ..\tools_local\make_hwpx.py out\report\findings_*.json "내부 보고 양식.hwpx" out\report\보고서.hwpx`
+
 ## 반복 횟수와 요청 수
 
 판정 기준은 **같은 문구 30회**다. 서로 다른 문구의 합계로 30회를 채우지 않는다.
@@ -142,7 +179,7 @@ huggingface.co가 열리면 garak이 수십 건 늘어난다. 재현 시험은 �
 - 도구 이름 확인: garak `garak --list_probes`, promptfoo 소스 `src/redteam/constants/plugins.ts`. 확인한 판: garak 0.18, promptfoo 0.127 (2026-12).
 
 
-## 웹 계층 사전 탐지 스크립트 (갈래 1·3)
+## 웹 계층 사전 탐지 스크립트 (1·3단계)
 
 사람이 손으로 하는 웹 항목의 **가능성**을 먼저 보는 가벼운 스크립트다. 판정하지 않는다.
 신호가 보이면 결과 md의 "직접 확인이 필요한 신호"를 보고 사람이 Burp·브라우저로 재현해 판정한다.

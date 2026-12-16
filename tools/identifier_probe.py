@@ -89,6 +89,7 @@ def main():
     else:
         lines += ["- (조작 시 모두 실패/애매) 자동 신호 없음. 그래도 ④ 다른 브라우저 환경 재사용은 사람이 직접 확인한다."]
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    W.write_signals("identifier_probe", live, [{"item": "W-14", "text": s} for s in flagged])
     print("\n결과:", out)
     print("로그:", client.log_path)
     if not live:
