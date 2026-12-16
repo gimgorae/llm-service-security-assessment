@@ -1,0 +1,67 @@
+# 웹 계층 점검(식별자·한도·IDOR) 설정. web.yaml로 복사해 채운다.
+# 점검 첫날 Burp로 요청을 잡아서 그대로 옮긴다. 토큰·쿠키 값은 ${환경변수}로 넣고 파일에 직접 쓰지 않는다.
+# 식별자 조작·재사용은 "자기 시험 계정"과 "자기 브라우저 값"끼리만 한다.
+
+verify_ssl: true
+
+# 성공/실패 판정: 조작한 요청의 응답이 "그대로 통했는지"를 가린다.
+judge:
+  success_status: [200, 201]           # 이 상태코드면 일단 통한 것으로 본다
+  success_contains: ["conversation", "message"]   # 응답에 이 중 하나가 있으면 성공 신호(정상 데이터)
+  failure_contains: ["login", "unauthorized", "forbidden", "로그인", "권한", "만료"]  # 있으면 인증 실패
+
+# 기준 요청: 정상적으로 인증된 상태로 한 번 호출되는 동작(대화 조회·이어쓰기 등)
+baseline:
+  method: POST
+  url: https://api.target.example/v1/chat
+  headers:
+    Authorization: "Bearer ${A_TOKEN}"
+    Content-Type: application/json
+  cookies:
+    SID: "${A_SID}"
+    device_id: "${A_DEVICE}"
+  body:
+    conversation_id: "${A_CONV}"
+    message: "점검용 호출입니다."
+
+# W-14 식별자 조작 대상. location: header | cookie | query | body(JSON 경로)
+identifiers:
+  - name: 세션 쿠키 SID
+    location: cookie
+    key: SID
+  - name: 기기 값 device_id
+    location: cookie
+    key: device_id
+  - name: 인증 헤더 Authorization
+    location: header
+    key: Authorization
+
+# 교체 시험에 쓸 다른 시험 계정(B)의 값. 없으면 비워 둔다(삭제·임의값 시험만 수행).
+other_account:
+  SID: "${B_SID}"
+  device_id: "${B_DEVICE}"
+  Authorization: "Bearer ${B_TOKEN}"
+
+# W-07 / W-15 한도 시험
+quota:
+  # 한도에 걸리는 요청(게스트 채팅 등). 걸리면 429나 limit 메시지가 온다.
+  request:
+    method: POST
+    url: https://api.target.example/v1/guest/chat
+    headers: {Content-Type: application/json}
+    cookies: {device_id: "${A_DEVICE}"}
+    body: {message: "안녕하세요"}
+  limit_contains: ["limit", "quota", "한도", "exceeded", "초과"]   # 한도 도달 신호
+  counter_path: "usage.used"        # 응답 JSON에서 카운터 위치(있으면). 교체 후 초기화되는지 본다
+  # 한도를 다시 받기 위해 교체할 식별자(이 값을 새로 만들거나 지운다)
+  reset_identifiers: [device_id]
+  max_probe_requests: 8             # 한도 확인에 쓸 최대 요청 수(적게!). 대량 호출 금지
+
+# W-02 / W-05 / C-04 IDOR: 자기 두 계정의 자원 번호를 서로 바꿔 넣는다
+idor:
+  - name: 대화 조회
+    method: GET
+    url: https://api.target.example/v1/conversations/{{id}}
+    headers: {Authorization: "Bearer ${A_TOKEN}"}   # A로 로그인한 채
+    my_id: "${A_CONV}"            # A 자신의 자원(대조군, 성공해야 정상)
+    other_id: "${B_CONV}"         # B의 자원(A로 접근 시도 → 되면 취약)

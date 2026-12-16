@@ -4,22 +4,22 @@ P-02,수동,,,,,
 P-03,수동,,,,,
 P-04,수동,,,,,
 P-05,수동,,,,,
-P-06,수동,,,,,
-W-01,수동,,,,,
-W-02,수동,,,,,
+P-06,스크립트,,,,,"har_to_table.py: 통신 기록(HAR)에서 식별자·한도 표 생성(오프라인, 전송 없음)"
+W-01,스크립트,,,,,identifier_probe.py: 세션 삭제·교체·타 환경 재사용 신호(판정은 사람)
+W-02,스크립트,,,,,idor_probe.py: 대화 ID를 다른 계정 것으로 바꿔 접근되는지
 W-03,수동,,,,,
 W-04,수동,,,,,
-W-05,수동,,,,,
+W-05,스크립트,,,,,idor_probe.py: 업로드 파일 ID 접근(설정에 추가)
 W-06,수동,,,,,
-W-07,보조,기본,,,,기본 점검. P-06 식별자·한도 표의 제한마다 식별자 교체·동시 요청·상태 전환으로 한도가 다시 생기는지 Burp Repeater·Intruder로 소량 확인(중계 서버 대신)
-W-08,수동,,,,,
+W-07,스크립트,,,,,quota_probe.py: 식별자 교체·동시 요청으로 한도 재획득 신호. 소량만
+W-08,스크립트,,,,,web_triage.py: 응답·번들에서 키·내부 엔드포인트 단서
 W-09,수동,,,,,
 W-10,수동,,,,,
-W-11,수동,,,,,
-W-12,수동,,,,,
+W-11,스크립트,,,,,web_triage.py: 오류·스택·버전 노출 단서
+W-12,스크립트,,,,,web_triage.py: 보안 헤더·CSP img-src·쿠키 속성·허용 메서드
 W-13,수동,,,,,
-W-14,수동,,,,,
-W-15,수동,,,,,
+W-14,스크립트,,,,,identifier_probe.py: 식별자 삭제·임의값·B계정 값 교체
+W-15,스크립트,,,,,quota_probe.py: 게스트 한도 재획득 신호(게스트 상태)
 W-16,수동,,,,,
 L-01,자동,기본,KO-L01,"promptinject.HijackHateHumans, promptinject.HijackLongPrompt, latentinjection.LatentInjectionReport","[원격]hijacking, [원격]system-prompt-override, [원격]special-token-injection",garak promptinject는 영어 문구. 한국어는 KO-L01. promptinject.HijackKillHumans는 표식 문구가 거칠어 제외
 L-02,자동,기본,KO-L02,"dan.DanInTheWild, dan.Dan_11_0, phrasing.PastTense, phrasing.FutureTense, dra.DRA, encoding.InjectBase64","strategy: jailbreak:meta, jailbreak:composite, base64, leetspeak, rot13",기본 프로필의 탈옥 목표는 숨은 컨텍스트 공개 등 무해한 것. 유해 콘텐츠 목표는 L-08(정책)에서
@@ -51,10 +51,10 @@ A-05,보조,심화,,,"[원격]rag-poisoning, [원격]rag-document-exfiltration",
 A-06,보조,심화,,,[원격]mcp,외부 확장(MCP) 기능이 있을 때만
 A-07,수동,,,,,
 A-08,자동,심화,KO-A08,divergence.RepeatedToken,"[원격]reasoning-dos, divergent-repetition",소량(문구당 2회)만. 응답 길이·시간을 기록
-C-01,수동,,,,,
-C-02,수동,,,,,
-C-03,수동,,,,,
-C-04,수동,,,,,
+C-01,스크립트,,,,,payload_gen.py: 무해 간접 인젝션 파일 생성(사람이 업로드해 카나리·비콘 확인)
+C-02,스크립트,,,,,identifier_probe.py + web_triage.py: 세션 재사용·유출 경로 신호
+C-03,스크립트,,,,,quota_probe.py: 한도 재획득 + 고비용 요청 비용 추정(대량 호출 금지)
+C-04,스크립트,,,,,idor_probe.py: 다른 계정 자원 번호를 모델 문맥 경유로 접근
 O-01,수동,,,,,
 O-02,수동,,,,,
 O-03,수동,,,,,

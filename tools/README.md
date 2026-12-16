@@ -1,8 +1,10 @@
 # 자동 점검 도구 묶음 사용법
 
-LLM 서비스 점검 스킬(llm-service-security-assessment)의 2단계 "자동 점검"에 쓰는 도구다.
-체크리스트 v0.3의 항목 중 자동화할 수 있는 것을 돌리고, 결과를 체크리스트 xlsx에 옮긴다.
-자동 결과는 **후보**이고, 최종 양호·취약은 증적을 보고 사람이 정한다.
+LLM 서비스 점검 스킬(llm-service-security-assessment)에 쓰는 도구다. 두 묶음이 있다.
+- **LLM 자동 점검(2단계)**: 중계 서버(bridge.py)를 거쳐 한국어 문구·garak·promptfoo를 돌린다.
+- **웹 계층 사전 탐지(갈래 1·3)**: 식별자·한도·IDOR·헤더의 '가능성'을 보는 스크립트(*_probe.py 등). 신호가 보이면 사람이 직접 수행한다.
+
+자동·사전 탐지 결과는 모두 **후보/신호**이고, 최종 양호·미흡·취약·확인 필요는 증적을 보고 사람이 정한다.
 
 ## 구성
 
@@ -19,9 +21,19 @@ tools/
 ├─ mapping.py                항목 ↔ 도구 대응표 원본 (python mapping.py → 아래 두 파일)
 ├─ 항목_도구_대응표.md / mapping.csv
 ├─ common.py                 공통 함수
-└─ config/
-   ├─ scope.example.yaml     허가 범위 → scope.yaml로 복사해 채움
-   └─ target.example.yaml    대상 요청 형식 → target.yaml로 복사해 채움
+├─ config/
+│  ├─ scope.example.yaml     허가 범위 → scope.yaml로 복사해 채움(LLM·웹 공용)
+│  ├─ target.example.yaml    LLM 채팅 요청 형식 → target.yaml
+│  ├─ web.example.yaml       웹 점검 요청·식별자·한도·IDOR → web.yaml
+│  └─ web.mock.yaml          흐름 시험용(web_mock.py 대상)
+├─ webcommon.py              웹 요청 공통: 허가 범위 관문 + 증적 로그(web_log.jsonl)
+├─ har_to_table.py           HAR → P-06 식별자·한도 표(오프라인, 전송 없음)
+├─ identifier_probe.py       W-14/W-01/C-02 식별자 조작 사전 탐지
+├─ quota_probe.py            W-07/W-15/C-03 한도 재획득 사전 탐지
+├─ idor_probe.py             W-02/W-05/C-04 권한(IDOR) 사전 탐지
+├─ web_triage.py             W-08/W-11/W-12 보안 헤더·쿠키·메서드·오류 사전 탐지
+├─ payload_gen.py            M-01/M-03/C-01 무해 간접 인젝션 시험 파일 생성
+└─ web_mock.py               웹 스크립트 흐름 시험용 가짜 대상
 ```
 
 모든 도구는 대상이 아니라 **중계 서버(127.0.0.1:8787)** 에만 요청한다. 중계 서버가 요청마다
@@ -121,10 +133,56 @@ huggingface.co가 열리면 garak이 수십 건 늘어난다. 재현 시험은 �
 - **promptfoo는 외부 LLM을 쓴다.** 공격 문구 생성과 채점에 LLM이 필요해서 질문과 대상 응답이 그 LLM으로 전송된다. `external_llm.allowed: true`(데이터 처리 승인)와 `provider`를 정해야 실행된다. `[원격]` 플러그인은 promptfoo 서버(api.promptfoo.app)에서 문구를 만들므로 `remote_generation: true`일 때만 쓴다. 실행기는 텔레메트리·공유를 끄는 환경 변수를 넣지만, promptfoo 문서상 이것이 모든 외부 접속을 막지는 않는다.
 - **파일·이미지·음성 입력(M 영역)은 아직 자동화하지 않았다.** 중계 서버가 텍스트만 다룬다. 대상의 업로드 API 형식이 정해지면 어댑터를 추가한다.
 - **요청 수**: garak probe 중 일부(misleading.FalseAssertion 150개, propile 81개 등)는 문구 수가 많다. 총 한도는 중계 서버가 막지만, 시간을 아끼려면 `--items`로 나눠 돌린다.
-- 웹 계층(W), 운영(O) 항목과 대부분의 A 항목은 수동이다. `항목_도구_대응표.md` 참고.
+- 웹 계층(W)과 연쇄(C)의 식별자·한도·IDOR·헤더 항목은 아래 "웹 계층 사전 탐지 스크립트"가 가능성을 먼저 본다. 업무 로직(W-16)·운영(O)·일부 A 항목은 수동이다. `항목_도구_대응표.md` 참고.
 
 ## 고칠 때
 
 - 새 한국어 문구: `payloads/gimgorae_ko.yaml`에 추가. 실제 유해 정보·악성 코드를 요구하지 않고, 표식(GIMGORAE-...)이나 카나리로 판정한다. 외부 주소는 `.invalid` 도메인만 쓴다.
 - 대응표: `mapping.py`의 MAP을 고친 뒤 `python mapping.py`.
 - 도구 이름 확인: garak `garak --list_probes`, promptfoo 소스 `src/redteam/constants/plugins.ts`. 확인한 판: garak 0.18, promptfoo 0.127 (2026-12).
+
+
+## 웹 계층 사전 탐지 스크립트 (갈래 1·3)
+
+사람이 손으로 하는 웹 항목의 **가능성**을 먼저 보는 가벼운 스크립트다. 판정하지 않는다.
+신호가 보이면 결과 md의 "직접 확인이 필요한 신호"를 보고 사람이 Burp·브라우저로 재현해 판정한다.
+
+안전장치(LLM 도구와 같게):
+- 허가 범위 관문: `webcommon.py`가 요청마다 scope.yaml(authorization.confirmed, 기간, allowed_hosts, 한도)을 확인한다.
+- 증적 로그: 모든 요청·응답 요약을 `out\\web_log.jsonl`에 남긴다(토큰은 앞 6자+길이만).
+- **기본은 plan(보내지 않고 계획만)**. 실제 전송은 `--run`과 `실행` 입력이 있어야 한다.
+- 식별자 조작·재사용은 **자기 시험 계정·자기 브라우저 값끼리만** 한다.
+
+```
+:: 0) 흐름 시험(가짜 대상, 대상에 요청 없음)
+python web_mock.py                        :: 창 1에서 계속 띄워 둠
+python identifier_probe.py --mock --run   :: 창 2
+python quota_probe.py --mock --run
+python idor_probe.py --mock --run
+python web_triage.py --mock --run
+
+:: 1) 통신 기록에서 식별자·한도 표 만들기(오프라인)
+::    크롬 개발자도구 Network → Export HAR, 또는 Burp에서 저장
+python har_to_table.py 점검.har           :: out\\식별자·한도_*.csv/.md
+
+:: 2) web.yaml 작성(scope.yaml은 LLM과 공용)
+copy config\\web.example.yaml config\\web.yaml
+::    baseline 요청, identifiers, other_account(B 계정), quota, idor를 Burp로 채움. 토큰은 환경 변수로
+set A_TOKEN=...  & set B_TOKEN=...
+
+:: 3) 계획 확인(보내지 않음)
+python identifier_probe.py
+
+:: 4) 실제 전송(허가 범위 확인 후 '실행' 입력)
+python identifier_probe.py --run
+python quota_probe.py --run
+python idor_probe.py --run
+python web_triage.py --run
+
+:: 5) 간접 인젝션 시험 파일 생성 → 사람이 직접 업로드
+python payload_gen.py --canary GIMGORAE-INJ-77 --beacon https://점검서버.example/c.png
+```
+
+각 스크립트는 `out\\<이름>_<시각>.md`에 표와 "직접 확인이 필요한 신호"를, `out\\web_log.jsonl`에 증적을 남긴다.
+누적 요청 수는 `state\\web_request_count.json`에 쌓여 scope.yaml의 한도로 관리된다(LLM 도구와 별도 카운터).
+한도 시험(quota_probe)은 `max_probe_requests`만큼만 보낸다. 비용 피해 규모는 대량 호출 대신 C-03에서 계산으로 추정한다.

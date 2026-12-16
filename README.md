@@ -91,7 +91,7 @@ Public security skills were reviewed for **structure only**, and no text was cop
 | **C** Chained tests | 4 | Indirect injection to image exfiltration, session leak path plus reuse, quota re-acquisition plus costly requests, web authorization flaws reached through model context |
 | **O** Operations | 4 | Component versions and CVEs, exposed infrastructure, logging and detection, privacy notices and training opt-out |
 
-Of the 60 items, 13 are automated, 10 are tool-assisted, and 37 are manual. Baseline web testing (Korean critical-infrastructure web items mapped to WSTG) is a separate sheet in the xlsx. See `tools/항목_도구_대응표.md`.
+Of the 60 items, 13 are automated by LLM tools, 9 are tool-assisted, 14 have a web-layer triage script (identifier/quota/IDOR/header probes in `tools/`), and the rest are manual. Baseline web testing (Korean critical-infrastructure web items mapped to WSTG) is a separate sheet in the xlsx. See `tools/항목_도구_대응표.md`.
 
 ### 2.3 How the toolkit works
 

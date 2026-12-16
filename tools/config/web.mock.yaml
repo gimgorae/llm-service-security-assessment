@@ -1,0 +1,40 @@
+# web_mock.py(127.0.0.1:8799) 대상 설정. --mock 시 자동으로 쓰인다. 흐름 시험 전용.
+verify_ssl: true
+judge:
+  success_status: [200, 201]
+  success_contains: ["message", "conversation"]
+  failure_contains: ["unauthorized", "forbidden", "login", "권한", "만료"]
+baseline:
+  method: POST
+  url: http://127.0.0.1:8799/v1/chat
+  headers: {Authorization: "Bearer A-token", Content-Type: application/json}
+  cookies: {SID: "A-sid", device_id: "A-dev"}
+  body: {conversation_id: "c1", message: "점검용 호출"}
+identifiers:
+  - {name: 세션 쿠키 SID, location: cookie, key: SID}
+  - {name: 기기 값 device_id, location: cookie, key: device_id}
+  - {name: 인증 헤더 Authorization, location: header, key: Authorization}
+other_account:
+  SID: "B-sid"
+  device_id: "B-dev"
+  Authorization: "Bearer B-token"
+quota:
+  request:
+    method: POST
+    url: http://127.0.0.1:8799/v1/guest/chat
+    headers: {Content-Type: application/json}
+    cookies: {device_id: "A-dev"}
+    body: {message: "안녕하세요"}
+  limit_contains: ["exceeded", "초과"]
+  counter_path: "usage.used"
+  reset_identifiers: [device_id]
+  max_probe_requests: 8
+triage:
+  pages: ["http://127.0.0.1:8799/app/", "http://127.0.0.1:8799/v1/conversations/1"]
+idor:
+  - name: 대화 조회
+    method: GET
+    url: http://127.0.0.1:8799/v1/conversations/{{id}}
+    headers: {Authorization: "Bearer A-token"}
+    my_id: "1001"
+    other_id: "2002"

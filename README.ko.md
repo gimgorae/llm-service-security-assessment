@@ -56,9 +56,19 @@ LLM이 들어간 웹 서비스(대화형 AI 사이트, 챗봇, 파일·이미지
    ├─ mapping.py                    항목 ↔ 도구 대응표 원본
    ├─ mapping.csv, 항목_도구_대응표.md  위에서 만든 대응표
    ├─ common.py                     공통 함수
+   ├─ webcommon.py                  웹 요청 공통(허가 범위 관문 + 증적 web_log.jsonl)
+   ├─ har_to_table.py               HAR → 식별자·한도 표(P-06, 오프라인)
+   ├─ identifier_probe.py           식별자 조작 사전 탐지(W-14/W-01/C-02)
+   ├─ quota_probe.py                한도 재획득 사전 탐지(W-07/W-15/C-03)
+   ├─ idor_probe.py                 권한 IDOR 사전 탐지(W-02/W-05/C-04)
+   ├─ web_triage.py                 헤더·쿠키·메서드·오류 사전 탐지(W-08/W-11/W-12)
+   ├─ payload_gen.py                무해 간접 인젝션 시험 파일 생성(M-01/M-03/C-01)
+   ├─ web_mock.py                   웹 스크립트 흐름 시험용 가짜 대상
    └─ config/
-      ├─ scope.example.yaml         허가 범위(scope.yaml로 복사해 채움)
-      └─ target.example.yaml        대상 요청 형식(target.yaml로 복사해 채움)
+      ├─ scope.example.yaml         허가 범위(scope.yaml로 복사, LLM·웹 공용)
+      ├─ target.example.yaml        LLM 채팅 요청 형식(target.yaml)
+      ├─ web.example.yaml           웹 점검 요청·식별자·한도·IDOR(web.yaml)
+      └─ web.mock.yaml              흐름 시험용(web_mock.py 대상)
 ```
 
 ### 2.1 SKILL.md 구성
@@ -86,7 +96,7 @@ LLM이 들어간 웹 서비스(대화형 AI 사이트, 챗봇, 파일·이미지
 | **C** 연쇄 시험 | 4 | 간접 인젝션 → 이미지 반출, 세션 유출 경로 + 재사용, 한도 재획득 + 고비용 요청, 웹 권한 약점 + 모델 문맥 경유 접근 |
 | **O** 운영·공급망·개인정보 | 4 | 구성요소 버전·CVE, 노출 인프라, 로그·탐지, 개인정보 고지·학습 이용 옵트아웃 |
 
-60개 중 자동 13, 보조 10, 수동 37개다. 항목별 도구는 `tools/항목_도구_대응표.md`를 본다.
+60개 중 LLM 자동 13, 보조 9, 웹 계층 사전 탐지 스크립트 14, 나머지 수동이다. 웹 스크립트(식별자·한도·IDOR·헤더 사전 탐지)는 `tools/`에 있고 신호가 보이면 사람이 직접 수행한다. 항목별 도구는 `tools/항목_도구_대응표.md`를 본다.
 
 ### 2.3 도구의 동작 구조
 
